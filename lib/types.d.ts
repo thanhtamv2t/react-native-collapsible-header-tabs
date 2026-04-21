@@ -2,6 +2,25 @@ import type { FlashListProps } from '@shopify/flash-list';
 import type { ReactElement, ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
+/**
+ * Controls header snap-to-edge behaviour after a scroll gesture ends.
+ */
+export interface SnapConfig {
+    /**
+     * Fraction of collapseRange used as the snap threshold.
+     * Below this fraction → snap to 0 (expanded); above → snap to collapseRange.
+     * Default: 0.01
+     */
+    snapThreshold?: number;
+    /**
+     * px/s — if end-drag velocity exceeds this, snap direction is forced by
+     * velocity (overrides position threshold).
+     * Default: 100
+     */
+    velocityThreshold?: number;
+    /** Duration (ms) of the snap animation. Default: 220 */
+    snapDuration?: number;
+}
 export interface TabDefinition {
     /** Unique key for the tab */
     key: string;
@@ -80,18 +99,6 @@ export interface CollapsibleHeaderTabViewProps {
      */
     minHeaderHeight?: number;
     /**
-     * Fraction of collapse range (0–1) that triggers a snap when the user lifts their finger.
-     * `0.01` = snap on any small movement (default). `0.5` = snap only past halfway.
-     */
-    snapThreshold?: number;
-    /**
-     * Minimum scroll velocity (pts/s) to snap in the direction of motion,
-     * regardless of position. Default: `100`.
-     */
-    velocityThreshold?: number;
-    /** Snap animation duration in ms. Default: `220`. */
-    snapDuration?: number;
-    /**
      * Initial height of the tab bar in points. Optional — the library measures the
      * actual rendered height (tabs row + any decorator) via onLayout and keeps
      * CollapsibleScrollable's paddingTop in sync automatically.
@@ -108,5 +115,12 @@ export interface CollapsibleHeaderTabViewProps {
     onTabChange?: (index: number) => void;
     /** Style for the outer container */
     style?: StyleProp<ViewStyle>;
+    /**
+     * Snap-to-edge configuration. When set, the header will animate to the
+     * nearest edge (fully expanded or fully collapsed) after a scroll gesture ends.
+     * Pass an empty object `{}` to enable snap with default settings.
+     * Omit (default) to disable snap.
+     */
+    snapConfig?: SnapConfig;
 }
 //# sourceMappingURL=types.d.ts.map

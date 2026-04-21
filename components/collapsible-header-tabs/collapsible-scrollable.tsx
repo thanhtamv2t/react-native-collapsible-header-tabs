@@ -1,13 +1,12 @@
-import { FlashList } from '@shopify/flash-list';
 import React from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import Animated, { useAnimatedRef, useAnimatedScrollHandler } from 'react-native-reanimated';
 import { useCollapsibleContext } from './context';
-import type { CollapsibleFlashListProps, CollapsibleScrollableProps } from './types';
+import type { CollapsibleScrollableProps } from './types';
 
 // ─── Shared scroll-handler builder ────────────────────────────────────────────
 //
-// Implements the same snap architecture as the old version:
+// Architecture (mirrors old version):
 //
 //   DRAG mode  (isSnapping = false):
 //     onScroll → scrollY   (scroll drives header — zero lag)
@@ -18,8 +17,10 @@ import type { CollapsibleFlashListProps, CollapsibleScrollableProps } from './ty
 //     → Zero gap. Zero glitch.
 //
 // Snap is only active when the context exposes a non-null `snapCfg`.
+// Export this hook so custom scroll components (MasonryList, FlatList wrappers,
+// etc.) can plug in without wrapping in CollapsibleScrollable.
 
-function useCollapsibleScrollHandler(tabIndex: number) {
+export function useCollapsibleScrollHandler(tabIndex: number) {
   const {
     scrollY,
     activeTabIndex,
@@ -47,33 +48,48 @@ function useCollapsibleScrollHandler(tabIndex: number) {
     // Only the active tab drives the shared scrollY while NOT snapping.
     onScroll: (event) => {
       'worklet';
-      if (isSnapping.value) return;         // snap is driving scrollY — ignore
+      if (isSnapping.value) return;          // snap is driving scrollY — ignore
       if (activeTabIndex.value !== tabIndex) return; // not the active tab
       scrollY.value = Math.max(0, Math.min(event.contentOffset.y, collapseRange));
     },
 
     // ── onEndDrag ───────────────────────────────────────────────────────────
-    // Velocity-aware snap decision, identical to the old version logic.
+    // Velocity-aware snap decision.
+    //
+    // BUG FIX: Previously we returned early when y was already at/past an edge
+    // (y <= 0 || y >= collapseRange). This caused "rollback":
+    //   1. User flicks fast → content overshoots collapseRange (e.g. y = 350)
+    //   2. Old code: y >= collapseRange → early return, no snap
+    //   3. isSnapping stays false → momentum bounce fires onScroll
+    //   4. onScroll updates scrollY with the bouncing-back position → header uncollapses
+    //
+    // Fix: always call startSnap when y is past an edge. This sets isSnapping = true
+    // which blocks onScroll from updating scrollY while momentum bounces back.
+    // useAnimatedReaction immediately drives scrollTo(ref, collapseRange, false)
+    // which stops the bounce. Zero rollback.
     onEndDrag: (event) => {
       'worklet';
-      if (!snapCfg) return;                 // snap disabled
+      if (!snapCfg) return;                  // snap disabled
       if (activeTabIndex.value !== tabIndex) return;
 
       const y = event.contentOffset.y;
-      if (y <= 0 || y >= collapseRange) return; // already at an edge
-
       const vy = event.velocity?.y ?? 0;
       const { snapThreshold, velocityThreshold } = snapCfg;
 
       let target: number;
+
+      // 1. Velocity overrides everything
       if (vy > velocityThreshold) {
-        // Fast downward swipe → collapse
-        target = collapseRange;
+        target = collapseRange;              // fast downward → collapse
       } else if (vy < -velocityThreshold) {
-        // Fast upward swipe → expand
+        target = 0;                          // fast upward → expand
+      // 2. Overshot an edge — lock it in (prevents momentum rollback)
+      } else if (y >= collapseRange) {
+        target = collapseRange;
+      } else if (y <= 0) {
         target = 0;
+      // 3. Mid-range — asymmetric threshold from nearest edge
       } else {
-        // Position-based: asymmetric threshold from the nearest edge
         const nearCollapsed = scrollY.value > collapseRange * 0.5;
         target = nearCollapsed
           ? (y < collapseRange * (1 - snapThreshold) ? 0 : collapseRange)
@@ -84,14 +100,21 @@ function useCollapsibleScrollHandler(tabIndex: number) {
     },
 
     // ── onMomentumEnd ───────────────────────────────────────────────────────
-    // Safety net: if momentum scroll leaves the header in a mid-state, snap it.
+    // Safety net: fires if momentum ends in a mid-state that onEndDrag missed
+    // (rare, but can happen when snap finishes before momentum does).
     onMomentumEnd: (event) => {
       'worklet';
       if (!snapCfg) return;
-      if (isSnapping.value) return;         // snap already in progress
+      if (isSnapping.value) return;          // snap already in progress
       if (activeTabIndex.value !== tabIndex) return;
 
       const y = event.contentOffset.y;
+
+      // Past edges → lock in
+      if (y <= 0) { startSnap(0); return; }
+      if (y >= collapseRange) { startSnap(collapseRange); return; }
+
+      // Mid-range → determine snap direction
       if (y > 1 && y < collapseRange - 1) {
         const { snapThreshold } = snapCfg;
         const nearCollapsed = scrollY.value > collapseRange * 0.5;
@@ -113,8 +136,10 @@ function useCollapsibleScrollHandler(tabIndex: number) {
  * - Tracks scroll to update the shared `scrollY` context value
  * - Applies `paddingTop` equal to `headerHeight + tabBarHeight`
  * - Registers its ref so the orchestrator can sync scroll on tab switch
- * - Participates in snap-to-edge logic when `snapConfig` is provided to
- *   `CollapsibleHeaderTabView`
+ * - Participates in snap-to-edge logic when `snapConfig` is provided
+ *
+ * For custom scroll components (MasonryList, FlatList wrappers, etc.), use
+ * `useCollapsibleScrollHandler` directly instead of wrapping in this component.
  *
  * Usage:
  * ```tsx
@@ -150,6 +175,7 @@ export function CollapsibleScrollable({
 
   return (
     <Animated.ScrollView
+      bounces={false}
       ref={scrollRef}
       onScroll={scrollHandler}
       scrollEventThrottle={16}
@@ -160,89 +186,6 @@ export function CollapsibleScrollable({
     >
       {children}
     </Animated.ScrollView>
-  );
-}
-
-// ─── CollapsibleFlashList ──────────────────────────────────────────────────────
-
-/**
- * Drop-in wrapper around `FlashList` for use inside a tab scene.
- *
- * Keeps FlashList's efficient recycling intact while connecting to the
- * shared scroll context via the `renderScrollComponent` prop.
- *
- * Usage:
- * ```tsx
- * renderScene={({ index }) => (
- *   <CollapsibleFlashList
- *     tabIndex={index}
- *     data={myData}
- *     renderItem={renderItem}
- *   />
- * )}
- * ```
- */
-export function CollapsibleFlashList<T>({
-  tabIndex,
-  contentBottomPadding = 32,
-  ...rest
-}: CollapsibleFlashListProps<T>) {
-  const { headerHeight, tabBarHeight, scrollableRefs } = useCollapsibleContext();
-
-  const scrollRef = useAnimatedRef<Animated.ScrollView>();
-
-  React.useEffect(() => {
-    scrollableRefs.current.set(tabIndex, scrollRef);
-    return () => {
-      scrollableRefs.current.delete(tabIndex);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tabIndex]);
-
-  const scrollHandler = useCollapsibleScrollHandler(tabIndex);
-
-  const topPadding = headerHeight + tabBarHeight;
-
-  /**
-   * Custom scroll component: a plain function component (not forwardRef) because
-   * FlashList's renderScrollComponent expects ComponentType<ScrollViewProps>.
-   *
-   * The scrollRef is captured via closure so ForwardRef is not needed.
-   */
-  const AnimatedScrollComponent = React.useMemo(
-    () =>
-      function CollapsibleAnimatedScroll(props: React.ComponentProps<typeof ScrollView>) {
-        return (
-          <Animated.ScrollView
-            {...props}
-            // Attach animated ref via callback ref to capture the node
-            ref={(node) => {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              (scrollRef as any).current = node;
-              // Also forward if FlashList passed a ref via props
-              const propsRef = (props as { ref?: React.Ref<unknown> }).ref;
-              if (typeof propsRef === 'function') propsRef(node);
-            }}
-            onScroll={scrollHandler}
-            scrollEventThrottle={16}
-          />
-        );
-      },
-    // scrollHandler is stable across renders (memoized by useAnimatedScrollHandler)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  );
-
-  return (
-    <FlashList<T>
-      {...rest}
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      renderScrollComponent={AnimatedScrollComponent as any}
-      contentContainerStyle={{
-        paddingTop: topPadding,
-        paddingBottom: contentBottomPadding,
-      }}
-    />
   );
 }
 

@@ -9,6 +9,7 @@ Built on **Reanimated v4** and **react-native-pager-view** for frame-perfect hea
 ## Features
 
 - ✅ **Frame-perfect sync** — header and list update in the same UI thread frame
+- ✅ **Snap-to-edge** — header snaps to fully expanded or fully collapsed after a gesture, velocity-aware
 - ✅ **Auto-sized tab bar** — no need to specify `tabBarHeight`; the library measures the real rendered height automatically
 - ✅ **Decorator row** — easily add a custom row below the tab buttons (e.g. rounded corners, search bar, filter chips) via `renderTabBarDecorator`
 - ✅ **Tab switch without jump** — inactive tabs are pre-positioned before the transition starts
@@ -99,6 +100,7 @@ export function ProfileScreen() {
 | `headerHeight` | `number` | **required** | Full (expanded) height of the header in points. |
 | `minHeaderHeight` | `number` | `0` | Height the header collapses to. Set to `insets.top + 44` to keep a nav bar visible. |
 | `tabBarHeight` | `number` | `48` | Initial estimate for the tab bar height (tabs row only). The library measures the actual rendered height after layout and keeps scroll padding in sync automatically. Providing this value avoids a one-frame padding jump on first render. |
+| `snapConfig` | `SnapConfig` | — | Enable snap-to-edge behaviour. Pass `{}` for defaults. See [Snap](#snap). |
 | `renderTabBarDecorator` | `() => ReactNode` | — | Renders a custom row directly below the tab buttons, inside the sticky tab bar. Height is auto-measured — no manual calculation needed. See [Decorator row](#decorator-row). |
 | `tabBarDecoratorStyle` | `StyleProp<ViewStyle>` | — | Style applied to the decorator row's container `View`. |
 | `initialTabIndex` | `number` | `0` | Initially selected tab. |
@@ -131,19 +133,12 @@ renderScene={({ tab, index }) => (
 | `contentBottomPadding` | `number` | `32` | Extra padding below the last list item. |
 | `children` | `ReactElement \| ReactElement[]` | — | Scroll content. |
 
-#### `CollapsibleFlashList` props
+#### `CollapsibleFlashList` — optional FlashList wrapper
 
-Drop-in wrapper for [`FlashList`](https://shopify.github.io/flash-list/) when you need virtualized lists.
-
-Accepts all `FlashListProps<T>` **except** `onScroll`, `scrollEventThrottle`, and `contentContainerStyle` (managed internally), plus:
-
-| Prop | Type | Default | Description |
-|------|------|---------|-------------|
-| `tabIndex` | `number` | **required** | Must match the `index` from `renderScene`. |
-| `contentBottomPadding` | `number` | `32` | Extra padding below the last list item. |
+> **Note:** `CollapsibleFlashList` is **not** included in the main package bundle to keep `@shopify/flash-list` optional. Import it via a separate path:
 
 ```tsx
-import { CollapsibleFlashList } from 'react-native-collapsible-header-tabs';
+import { CollapsibleFlashList } from 'react-native-collapsible-header-tabs/flash-list';
 
 renderScene={({ tab, index }) => (
   <CollapsibleFlashList
@@ -155,6 +150,99 @@ renderScene={({ tab, index }) => (
   />
 )}
 ```
+
+Accepts all `FlashListProps<T>` **except** `onScroll`, `scrollEventThrottle`, and `contentContainerStyle` (managed internally), plus:
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `tabIndex` | `number` | **required** | Must match the `index` from `renderScene`. |
+| `contentBottomPadding` | `number` | `32` | Extra padding below the last list item. |
+
+---
+
+#### `useCollapsibleScrollHandler` — custom scroll components
+
+If you have your own scroll component (e.g. `MasonryList`, a custom `FlatList` wrapper, etc.), use this hook directly instead of `CollapsibleScrollable`:
+
+```tsx
+import {
+  useCollapsibleScrollHandler,
+  useCollapsibleContext,
+} from 'react-native-collapsible-header-tabs';
+import { useAnimatedRef } from 'react-native-reanimated';
+import { useEffect } from 'react';
+
+function MyTab({ tabIndex }: { tabIndex: number }) {
+  const { headerHeight, tabBarHeight, scrollableRefs } = useCollapsibleContext();
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
+
+  // Register the ref so tab-switch sync works
+  useEffect(() => {
+    scrollableRefs.current.set(tabIndex, scrollRef);
+    return () => { scrollableRefs.current.delete(tabIndex); };
+  }, [tabIndex]);
+
+  const scrollHandler = useCollapsibleScrollHandler(tabIndex);
+
+  return (
+    <MasonryList
+      ref={scrollRef}
+      onScroll={scrollHandler}
+      scrollEventThrottle={16}
+      contentContainerStyle={{ paddingTop: headerHeight + tabBarHeight }}
+      data={myData}
+      renderItem={renderItem}
+    />
+  );
+}
+```
+
+The hook handles `onBeginDrag`, `onScroll`, `onEndDrag`, and `onMomentumEnd` — including snap logic if `snapConfig` is set on the parent `CollapsibleHeaderTabView`.
+
+---
+
+
+
+## Snap
+
+By default the header follows the scroll position freely and rests wherever the user's finger stops. Pass `snapConfig` to make the header always animate to one of two positions: **fully expanded** (`scrollY = 0`) or **fully collapsed** (`scrollY = collapseRange`).
+
+### Enable with defaults
+
+```tsx
+<CollapsibleHeaderTabView
+  snapConfig={{}}
+  ...
+/>
+```
+
+### Custom thresholds
+
+```tsx
+<CollapsibleHeaderTabView
+  snapConfig={{
+    snapThreshold: 0.5,       // snap to nearest edge (50/50 split)
+    velocityThreshold: 150,   // px/s — fast gesture overrides position
+    snapDuration: 300,        // ms — animation duration
+  }}
+  ...
+/>
+```
+
+### `SnapConfig` reference
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `snapThreshold` | `number` | `0.01` | Fraction of `collapseRange` used as position threshold. If the header is past this fraction from its nearest edge, it snaps to that edge instead of the opposite. A value of `0.5` gives a symmetric 50/50 split. |
+| `velocityThreshold` | `number` | `100` | px/s. If the end-drag velocity exceeds this value, snap direction is **forced by velocity** regardless of position. Positive velocity (scroll down) → collapse; negative → expand. |
+| `snapDuration` | `number` | `220` | Duration of the snap `withTiming` animation in milliseconds. |
+
+### How snap works
+
+1. **`onBeginDrag`** — if a snap animation is running, it is cancelled immediately so the user regains control.
+2. **`onEndDrag`** — velocity is checked first. If `|vy| > velocityThreshold` the direction is forced. Otherwise the current header position is compared against an asymmetric threshold from the nearest edge.
+3. **`onMomentumEnd`** — safety net for cases where the list's momentum scroll leaves the header in a mid-state.
+4. **`withTiming` + `useAnimatedReaction`** — the snap animation drives `scrollY` via `withTiming`, and a `useAnimatedReaction` mirrors every intermediate value back to all registered scroll refs via `scrollTo(ref, false)`. Both the header `translateY` and the list `contentOffset` update in the **same UI thread frame** — zero gap, zero glitch.
 
 ---
 

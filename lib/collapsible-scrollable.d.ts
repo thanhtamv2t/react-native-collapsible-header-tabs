@@ -1,4 +1,5 @@
-import type { CollapsibleFlashListProps, CollapsibleScrollableProps } from './types';
+import type { CollapsibleScrollableProps } from './types';
+export declare function useCollapsibleScrollHandler(tabIndex: number): import("react-native-reanimated").ScrollHandlerProcessed<Record<string, unknown>>;
 /**
  * Drop-in replacement for `ScrollView` inside a tab scene.
  *
@@ -6,6 +7,10 @@ import type { CollapsibleFlashListProps, CollapsibleScrollableProps } from './ty
  * - Tracks scroll to update the shared `scrollY` context value
  * - Applies `paddingTop` equal to `headerHeight + tabBarHeight`
  * - Registers its ref so the orchestrator can sync scroll on tab switch
+ * - Participates in snap-to-edge logic when `snapConfig` is provided
+ *
+ * For custom scroll components (MasonryList, FlatList wrappers, etc.), use
+ * `useCollapsibleScrollHandler` directly instead of wrapping in this component.
  *
  * Usage:
  * ```tsx
@@ -17,22 +22,4 @@ import type { CollapsibleFlashListProps, CollapsibleScrollableProps } from './ty
  * ```
  */
 export declare function CollapsibleScrollable({ tabIndex, children, contentBottomPadding, }: CollapsibleScrollableProps): import("react/jsx-runtime").JSX.Element;
-/**
- * Drop-in wrapper around `FlashList` for use inside a tab scene.
- *
- * Keeps FlashList's efficient recycling intact while connecting to the
- * shared scroll context via the `renderScrollComponent` prop.
- *
- * Usage:
- * ```tsx
- * renderScene={({ index }) => (
- *   <CollapsibleFlashList
- *     tabIndex={index}
- *     data={myData}
- *     renderItem={renderItem}
- *   />
- * )}
- * ```
- */
-export declare function CollapsibleFlashList<T>({ tabIndex, contentBottomPadding, ...rest }: CollapsibleFlashListProps<T>): import("react/jsx-runtime").JSX.Element;
 //# sourceMappingURL=collapsible-scrollable.d.ts.map

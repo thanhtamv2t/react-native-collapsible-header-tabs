@@ -2,10 +2,16 @@
 /**
  * publish.js
  *
- * Bumps version, builds from src/, and publishes lib/ as an npm package.
+ * Bumps version, builds from components/collapsible-header-tabs/, and publishes lib/ as an npm package.
  * Run: node publish.js [patch|minor|major] [--dry-run]
  *
  * Default bump: patch (1.0.0 → 1.0.1)
+ *
+ * Source of truth:
+ *   Source  → components/collapsible-header-tabs/
+ *   Pkg     → pkg/package.json  (NPM metadata — version, name, peers, etc.)
+ *   Build   → lib/  (via tsconfig.build.json)
+ *   Publish → lib/  (npm publish)
  */
 
 const { execSync } = require('child_process');
@@ -13,7 +19,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = __dirname;
-const SRC_PKG_PATH = path.join(ROOT, 'src', 'package.json');
+const SRC_PKG_PATH = path.join(ROOT, 'pkg', 'package.json');
 const LIB = path.join(ROOT, 'lib');
 const DRY = process.argv.includes('--dry-run');
 const BUMP = ['patch', 'minor', 'major'].find((b) => process.argv.includes(b)) ?? 'patch';
@@ -23,7 +29,7 @@ function run(cmd, opts = {}) {
   execSync(cmd, { stdio: 'inherit', cwd: ROOT, ...opts });
 }
 
-// ── 1. Bump version in src/package.json ──────────────────────────────────────
+// ── 1. Bump version in components/collapsible-header-tabs/package.json ──────────────────────
 const pkg = JSON.parse(fs.readFileSync(SRC_PKG_PATH, 'utf8'));
 const [major, minor, patch] = pkg.version.split('.').map(Number);
 let nextVersion;

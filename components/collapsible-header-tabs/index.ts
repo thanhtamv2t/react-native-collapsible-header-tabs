@@ -1,6 +1,6 @@
 // ─── Main Components ──────────────────────────────────────────────────────────
 export { CollapsibleHeaderTabView } from './collapsible-header-tab-view';
-export { CollapsibleFlashList, CollapsibleScrollable } from './collapsible-scrollable';
+export { CollapsibleScrollable, useCollapsibleScrollHandler } from './collapsible-scrollable';
 export { TabBar } from './tab-bar';
 
 // ─── Context & Hooks (for advanced usage) ─────────────────────────────────────
@@ -18,3 +18,10 @@ export type {
   TabBarProps,
   TabDefinition,
 } from './types';
+
+// ─── Optional: FlashList ──────────────────────────────────────────────────────
+// CollapsibleFlashList is NOT exported from the main barrel to avoid forcing
+// @shopify/flash-list as a hard dependency for all users.
+// Import separately when needed:
+//
+//   import { CollapsibleFlashList } from 'react-native-collapsible-header-tabs/flash-list';
