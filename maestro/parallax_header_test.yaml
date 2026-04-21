@@ -1,0 +1,112 @@
+appId: com.anonymous.sticky-header
+---
+
+# ─── Test: Parallax Header Snap & Tab Switch ────────────────────────────────
+
+# Wait for app to fully load
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Parallax Header"
+    timeout: 10000
+
+# ── Step 1: Verify initial state (header expanded) ──────────────────────────
+- assertVisible: "Parallax Header"
+- assertVisible: "Overview"
+- takeScreenshot: "01_initial_expanded"
+
+# ── Step 2: Scroll up to collapse header ─────────────────────────────────────
+- swipe:
+    start: "50%,70%"
+    end: "50%,25%"
+    duration: 300
+
+- waitForAnimationToEnd
+
+- swipe:
+    start: "50%,70%"
+    end: "50%,25%"
+    duration: 300
+
+- waitForAnimationToEnd
+- takeScreenshot: "02_header_collapsed"
+
+# ── Step 3: Switch to Details tab ────────────────────────────────────────────
+- tapOn:
+    text: "Details"
+- waitForAnimationToEnd
+- assertVisible: "Details"
+- takeScreenshot: "03_details_tab"
+
+# ── Step 4: Switch to Reviews tab ────────────────────────────────────────────
+- tapOn:
+    text: "Reviews"
+- waitForAnimationToEnd
+- assertVisible: "Reviews"
+- takeScreenshot: "04_reviews_tab"
+
+# ── Step 5: Scroll down to expand header ─────────────────────────────────────
+- swipe:
+    start: "50%,25%"
+    end: "50%,80%"
+    duration: 300
+
+- waitForAnimationToEnd
+
+- swipe:
+    start: "50%,25%"
+    end: "50%,80%"
+    duration: 300
+
+- waitForAnimationToEnd
+- takeScreenshot: "05_header_expanded"
+
+# Header should be visible again
+- assertVisible: "Parallax Header"
+
+# ── Step 6: Switch back to Overview while expanded ───────────────────────────
+- tapOn:
+    text: "Overview"
+- waitForAnimationToEnd
+- assertVisible: "Parallax Header"
+- takeScreenshot: "06_overview_expanded"
+
+# ── Step 7: Fast fling to collapse ───────────────────────────────────────────
+- swipe:
+    start: "50%,80%"
+    end: "50%,15%"
+    duration: 150
+
+- waitForAnimationToEnd
+- takeScreenshot: "07_fast_collapse"
+
+# ── Step 8: Scroll content in collapsed state ────────────────────────────────
+- swipe:
+    start: "50%,70%"
+    end: "50%,30%"
+    duration: 300
+
+- waitForAnimationToEnd
+- takeScreenshot: "08_content_scrolled"
+
+# ── Step 9: Scroll back to top and expand ────────────────────────────────────
+- swipe:
+    start: "50%,30%"
+    end: "50%,85%"
+    duration: 200
+
+- waitForAnimationToEnd
+
+- swipe:
+    start: "50%,30%"
+    end: "50%,85%"
+    duration: 200
+
+- waitForAnimationToEnd
+
+- swipe:
+    start: "50%,30%"
+    end: "50%,85%"
+    duration: 200
+
+- waitForAnimationToEnd
+- takeScreenshot: "09_final_expanded"

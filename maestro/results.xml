@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="iPhone 16 Pro - iOS 18.5 - 580E87F8-D6A5-4476-894E-D9676EB0DB39" tests="1" failures="1" time="30.0">
+    <testcase id="parallax_header_test" name="parallax_header_test" classname="parallax_header_test" time="30.0" status="ERROR">
+      <failure>Assertion is false: "Reviews · #1" is visible</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

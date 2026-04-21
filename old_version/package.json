@@ -1,0 +1,37 @@
+{
+  "name": "react-native-collapsible-header-tabs",
+  "version": "1.0.0",
+  "description": "Zero-glitch collapsible parallax header with swipeable tab pages for React Native. Built on Reanimated v4 withTiming + useAnimatedReaction for frame-perfect sync.",
+  "keywords": [
+    "react-native",
+    "collapsible",
+    "parallax",
+    "header",
+    "tabs",
+    "sticky",
+    "reanimated",
+    "pager",
+    "scroll",
+    "animation",
+    "snap"
+  ],
+  "homepage": "https://github.com/thanhtamv2t/react-native-collapsible-header-tabs#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thanhtamv2t/react-native-collapsible-header-tabs.git"
+  },
+  "bugs": {
+    "url": "https://github.com/thanhtamv2t/react-native-collapsible-header-tabs/issues"
+  },
+  "license": "MIT",
+  "author": "thanhtamv2t",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "peerDependencies": {
+    "react": ">=18.0.0",
+    "react-native": ">=0.73.0",
+    "react-native-pager-view": ">=6.0.0",
+    "react-native-reanimated": ">=3.0.0",
+    "react-native-safe-area-context": ">=4.0.0"
+  }
+}

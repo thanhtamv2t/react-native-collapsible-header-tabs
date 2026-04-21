@@ -1,98 +1,80 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+/**
+ * DEBUG VERSION — Replaces the library step-by-step to find crash source.
+ *
+ * Step 1: Just render CollapsibleProvider + plain View (no ScrollView, no PagerView).
+ *         If this crashes → context/provider is broken.
+ *         If this works → move to Step 2.
+ */
+import React from 'react';
+import { Dimensions, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CollapsibleHeaderTabView, CollapsibleScrollable } from '../../components/collapsible-header-tabs';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+const SCREEN_HEIGHT = Dimensions.get('window').height;
+const HEADER_HEIGHT = Math.round(SCREEN_HEIGHT * 0.4);
+
+const TABS = [
+  { key: 'a', title: 'Tab A' },
+  { key: 'b', title: 'Tab B' },
+];
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const insets = useSafeAreaInsets();
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  return (
+    <>
+      <StatusBar barStyle="light-content" />
+      <CollapsibleHeaderTabView
+        tabs={TABS}
+        snapConfig={{
+          snapThreshold: 0.01
+        }}
+        headerHeight={HEADER_HEIGHT}
+        minHeaderHeight={insets.top + 44}
+        renderTabBarDecorator={() => (
+          <View style={styles.decorator} />
+        )}
+        renderHeader={() => (
+          <View style={styles.header}>
+            <Text style={styles.headerText}>Header</Text>
+          </View>
+        )}
+        renderScene={({ tab, index }) => (
+          <CollapsibleScrollable tabIndex={index}>
+            {Array.from({ length: 20 }, (_, j) => (
+              <View key={j} style={styles.row}>
+                <Text>{tab.title} · #{j + 1}</Text>
+              </View>
+            ))}
+          </CollapsibleScrollable>
+        )}
+      />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  header: {
+    flex: 1,
+    backgroundColor: '#1a0a4e',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'center',
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  headerText: {
+    color: '#fff',
+    fontSize: 20,
+    fontWeight: '700',
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  row: {
+    margin: 12,
+    padding: 16,
+    backgroundColor: '#fff',
+    borderRadius: 12,
+  },
+  decorator: {
+    height: 16,
+    backgroundColor: 'red',
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
   },
 });
