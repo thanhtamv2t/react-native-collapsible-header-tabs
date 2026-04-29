@@ -103,10 +103,10 @@ export function CollapsibleProvider({
   // Resolve snap config — null when snap is disabled
   const snapCfg: Required<SnapConfig> | null = snapConfig
     ? {
-        snapThreshold: snapConfig.snapThreshold ?? SNAP_DEFAULTS.snapThreshold,
-        velocityThreshold: snapConfig.velocityThreshold ?? SNAP_DEFAULTS.velocityThreshold,
-        snapDuration: snapConfig.snapDuration ?? SNAP_DEFAULTS.snapDuration,
-      }
+      snapThreshold: snapConfig.snapThreshold ?? SNAP_DEFAULTS.snapThreshold,
+      velocityThreshold: snapConfig.velocityThreshold ?? SNAP_DEFAULTS.velocityThreshold,
+      snapDuration: snapConfig.snapDuration ?? SNAP_DEFAULTS.snapDuration,
+    }
     : null;
 
   const collapseRange = headerHeight - minHeaderHeight;
@@ -116,13 +116,14 @@ export function CollapsibleProvider({
   // Drives ALL registered lists via scrollTo(false) so header and content
   // update together — zero gap, zero glitch.
   useAnimatedReaction(
-    () => ({ y: scrollY.value, snapping: isSnapping.value }),
-    ({ y, snapping }) => {
+    () => ({ y: scrollY.value, snapping: isSnapping.value, idx: activeTabIndex.value }),
+    ({ y, snapping, idx }) => {
       'worklet';
       if (!snapping) return;
-      scrollableRefs.current.forEach((ref) => {
-        scrollTo(ref, 0, y, false);
-      });
+      // Only drive the ACTIVE tab — scrolling all tabs simultaneously causes
+      // native scroll contention and makes the UI feel janky/laggy.
+      const ref = scrollableRefs.current.get(idx);
+      if (ref) scrollTo(ref, 0, y, false);
     }
   );
 

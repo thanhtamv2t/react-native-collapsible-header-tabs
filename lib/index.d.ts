@@ -3,5 +3,5 @@ export { CollapsibleScrollable, useCollapsibleScrollHandler } from './collapsibl
 export { TabBar } from './tab-bar';
 export { useCollapsibleContext } from './context';
 export { usePagerScrollHandler } from './use-pager-scroll-handler';
-export type { CollapsibleFlashListProps, CollapsibleHeaderProps, CollapsibleHeaderTabViewProps, CollapsibleScrollableProps, RenderSceneParams, SnapConfig, TabBarProps, TabDefinition, } from './types';
+export type { CollapsibleFlashListProps, CollapsibleHeaderProps, CollapsibleHeaderTabViewProps, CollapsibleScrollableProps, RenderSceneParams, SnapConfig, TabBarProps, TabDefinition } from './types';
 //# sourceMappingURL=index.d.ts.map

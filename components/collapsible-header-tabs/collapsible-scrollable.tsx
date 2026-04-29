@@ -54,75 +54,51 @@ export function useCollapsibleScrollHandler(tabIndex: number) {
     },
 
     // ── onEndDrag ───────────────────────────────────────────────────────────
-    // Velocity-aware snap decision.
+    // Direction-based snap: even the lightest swipe must snap.
     //
-    // BUG FIX: Previously we returned early when y was already at/past an edge
-    // (y <= 0 || y >= collapseRange). This caused "rollback":
-    //   1. User flicks fast → content overshoots collapseRange (e.g. y = 350)
-    //   2. Old code: y >= collapseRange → early return, no snap
-    //   3. isSnapping stays false → momentum bounce fires onScroll
-    //   4. onScroll updates scrollY with the bouncing-back position → header uncollapses
+    // Strategy:
+    //   1. Edge overshoot → lock to that edge (prevents momentum rollback)
+    //   2. Any detectable velocity (|vy| > 1) → snap in swipe direction
+    //   3. True zero-velocity (user stopped finger dead) → nearest edge
     //
-    // Fix: always call startSnap when y is past an edge. This sets isSnapping = true
-    // which blocks onScroll from updating scrollY while momentum bounces back.
-    // useAnimatedReaction immediately drives scrollTo(ref, collapseRange, false)
-    // which stops the bounce. Zero rollback.
+    // This guarantees that the gentlest flick always triggers a snap.
     onEndDrag: (event) => {
       'worklet';
-      if (!snapCfg) return;                  // snap disabled
+      if (!snapCfg) return;
       if (activeTabIndex.value !== tabIndex) return;
 
       const y = event.contentOffset.y;
       const vy = event.velocity?.y ?? 0;
-      const { snapThreshold, velocityThreshold } = snapCfg;
 
-      let target: number;
+      // Edge lock — prevents momentum rollback at boundaries
+      if (y >= collapseRange) { startSnap(collapseRange); return; }
+      if (y <= 0) { startSnap(0); return; }
 
-      // 1. Velocity overrides everything
-      if (vy > velocityThreshold) {
-        target = collapseRange;              // fast downward → collapse
-      } else if (vy < -velocityThreshold) {
-        target = 0;                          // fast upward → expand
-      // 2. Overshot an edge — lock it in (prevents momentum rollback)
-      } else if (y >= collapseRange) {
-        target = collapseRange;
-      } else if (y <= 0) {
-        target = 0;
-      // 3. Mid-range — asymmetric threshold from nearest edge
+      // Direction-based: ANY detectable velocity triggers directional snap.
+      // vy > 0 means scrolling content up (collapsing), vy < 0 means down (expanding).
+      if (vy > 1) {
+        startSnap(collapseRange);            // swipe up → collapse
+      } else if (vy < -1) {
+        startSnap(0);                        // swipe down → expand
       } else {
-        const nearCollapsed = scrollY.value > collapseRange * 0.5;
-        target = nearCollapsed
-          ? (y < collapseRange * (1 - snapThreshold) ? 0 : collapseRange)
-          : (y >= collapseRange * snapThreshold ? collapseRange : 0);
+        // Finger stopped dead — snap to nearest edge
+        startSnap(y >= collapseRange * 0.5 ? collapseRange : 0);
       }
-
-      startSnap(target);
     },
 
     // ── onMomentumEnd ───────────────────────────────────────────────────────
-    // Safety net: fires if momentum ends in a mid-state that onEndDrag missed
-    // (rare, but can happen when snap finishes before momentum does).
+    // Safety net: fires only if onEndDrag didn't start a snap (rare).
     onMomentumEnd: (event) => {
       'worklet';
       if (!snapCfg) return;
-      if (isSnapping.value) return;          // snap already in progress
+      if (isSnapping.value) return;          // snap already in progress — do nothing
       if (activeTabIndex.value !== tabIndex) return;
 
       const y = event.contentOffset.y;
-
-      // Past edges → lock in
+      // Snap to nearest edge wherever momentum settled
       if (y <= 0) { startSnap(0); return; }
       if (y >= collapseRange) { startSnap(collapseRange); return; }
-
-      // Mid-range → determine snap direction
-      if (y > 1 && y < collapseRange - 1) {
-        const { snapThreshold } = snapCfg;
-        const nearCollapsed = scrollY.value > collapseRange * 0.5;
-        const target = nearCollapsed
-          ? (y < collapseRange * (1 - snapThreshold) ? 0 : collapseRange)
-          : (y >= collapseRange * snapThreshold ? collapseRange : 0);
-        startSnap(target);
-      }
+      startSnap(y >= collapseRange * 0.5 ? collapseRange : 0);
     },
   });
 }

@@ -16,7 +16,7 @@ export type {
   RenderSceneParams,
   SnapConfig,
   TabBarProps,
-  TabDefinition,
+  TabDefinition
 } from './types';
 
 // ─── Optional: FlashList ──────────────────────────────────────────────────────

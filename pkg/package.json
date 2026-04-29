@@ -1,6 +1,6 @@
 {
   "name": "react-native-collapsible-header-tabs",
-  "version": "3.0.8",
+  "version": "3.0.15",
   "description": "Zero-glitch collapsible parallax header with swipeable tab pages for React Native. Built on Reanimated v4 withTiming + useAnimatedReaction for frame-perfect sync.",
   "keywords": [
     "react-native",
